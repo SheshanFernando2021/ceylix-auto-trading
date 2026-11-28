@@ -40,6 +40,12 @@ function edgeHtml(e) {
     <span>Conf <b class="num">${e.conf ?? '—'}</b></span><span>Regime <b>${esc(e.regime || '—')}</b></span>
     <span class="muted">${age != null ? age + ' s' : ''}</span></div>${bar}<ul class="tt-dec tt-ef">${top}</ul>`;
 }
+function cluTxt(f, side) {
+  const cs = ((f.clusters || {})[side]) || [];
+  if (!cs.length) return `<div class="tt-cl"><span class="muted">${side === 'bid' ? 'Bid' : 'Ask'} book not synced</span></div>`;
+  return cs.map(c => `<div class="tt-cl">${side === 'bid' ? 'Bid' : 'Ask'} <b class="num">${num(c.px, 0)}</b> · ${Number(c.btc).toFixed(1)} BTC · $${num(c.dist, 0)} ${side === 'bid' ? 'below' : 'above'}
+    ${c.wall ? '<span class="tt-tag w">WALL</span>' : ''}${c.pulled ? '<span class="tt-tag p">pulled</span>' : ''}<span class="muted"> ${c.held ? 'held ' : ''}${Math.round(c.age_s || 0)}s</span></div>`).join('');
+}
 function engHtml(d) {
   const f = d.flow || {}, o = d.observer_last, m = d.mgmt || [];
   const zc = v => v == null ? '' : v >= 1 ? 'pos' : v <= -1 ? 'neg' : '';
@@ -48,8 +54,8 @@ function engHtml(d) {
       <span>Δ60s <b class="num">${Z((f.delta_btc || {})['60'])}</b> BTC</span>
       <span>Bias <b>${esc(f.bias || '—')}</b> ${f.score != null ? '(' + Z(f.score) + ')' : ''}</span>
       ${f.absorption ? `<span>Absorb <b>${esc(f.absorption)}</b></span>` : ''}</div>
-    <div class="tt-eg"><span>Bid wall ${wallTxt(f.bid_walls)}</span><span>Ask wall ${wallTxt(f.ask_walls)}</span>
-      ${(f.pulled || []).length ? `<span>Pulled ${f.pulled.map(p => `${esc(p.side)} ${num(p.px, 0)} (${p.ago_s}s)`).join(', ')}</span>` : ''}</div>
+    ${f.clusters ? cluTxt(f, 'ask') + cluTxt(f, 'bid') : `<div class="tt-eg"><span>Bid wall ${wallTxt(f.bid_walls)}</span><span>Ask wall ${wallTxt(f.ask_walls)}</span></div>`}
+    ${(f.pulled || []).length ? `<div class="tt-eg"><span>Pulled ${f.pulled.map(p => `${esc(p.side)} ${num(p.px, 0)} (${p.ago_s}s)`).join(', ')}</span></div>` : ''}
     <div class="muted tt-es">flow ${esc(f.venue || '')} · ${f.age_s ?? '—'} s old</div>`
     : `<div class="muted tt-es">Order flow unavailable${f.age_s != null ? ' (' + f.age_s + ' s old)' : ''}</div>`;
   const obs = o ? `<div class="tt-eg"><span>Observer <span class="side-b ${esc(o.side)}">${esc(o.side)}</span> conf <b>${o.conf ?? '—'}</b> @ ${num(o.price, 0)} · ${esc(o.time_utc ? ago(o.time_utc) : '')}</span></div>` : '<div class="muted tt-es">No Observer signal since monitor start</div>';
@@ -68,6 +74,8 @@ if (typeof document !== 'undefined' && !document.getElementById('tt-eng-css')) {
 .tt-ebm{position:absolute;left:50%;top:-2px;width:1px;height:10px;background:rgba(255,255,255,.35)}
 .tt-ebf{position:absolute;top:0;height:6px;border-radius:3px}.tt-ebf.pos{background:#22c55e}.tt-ebf.neg{background:#ef4444}
 .tt-ef li{font-size:11.5px}
+.tt-cl{font-size:12px;margin:1px 0}.tt-tag{font-size:10px;font-weight:700;border-radius:4px;padding:0 4px;margin-left:4px}
+.tt-tag.w{background:rgba(234,179,8,.25);color:#facc15}.tt-tag.p{background:rgba(239,68,68,.22);color:#f87171}
 .tt-eng{margin-top:10px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px;font-size:12.5px}
 .tt-eh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:6px 0 4px}
 .tt-eg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0}.tt-es{font-size:11.5px}
