@@ -5,5 +5,6 @@ export default {
  "url": "https://oaqshltdgpywcdcrjbkl.supabase.co",
  "key": "sb_publishable_xCEr6-y5chP0347OcRO-Xw_zpt_4IhF",
  "email": "sheshan@ceylix.local",
+ "relay": "wss://ceylix-relay.ceylix.workers.dev/ws",
  "version": "public"
 };

@@ -5,7 +5,7 @@
 //              from the data's own timestamps, so nothing is ever shown as live when it is not.
 import CFG from './config.js';
 export const MODE = CFG.mode || 'local';
-const TH = {live: 6, delayed: 120, tick: 10};
+const TH = {live: 5, delayed: 120, tick: 10};
 let sb = null;
 const sbClient = () => sb || (sb = window.supabase.createClient(CFG.url, CFG.key, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ceylix-auth'}}));
 
@@ -67,6 +67,9 @@ export function stream(h) {
   let full = null, tick = null;
   const merged = () => (full || tick) ? {...(full || {}), ...(tick || {})} : null;
   const emit = changed => h.live(buildLive(merged()), changed);
+  // keep whichever source (Cloudflare relay or Supabase) carries the newer monitor timestamp
+  const setTick = p => { if (p && (!tick || !p.ts_utc || !tick.ts_utc || p.ts_utc >= tick.ts_utc)) { tick = p; return true; } return false; };
+  const rl = relay(c, p => { h.alive(); if (setTick(p)) emit(true); });
   const poll = async () => {  // initial load + liveness check / fallback if Realtime drops (1 tiny row)
     const [t, f] = await Promise.all([c.from('live_tick').select('payload').eq('id', 1).maybeSingle(),
       full ? Promise.resolve({data: {payload: full}}) : c.from('live').select('payload').eq('id', 1).maybeSingle()]);
@@ -75,17 +78,48 @@ export function stream(h) {
     if (f.data) full = f.data.payload;
     const nt = t.data?.payload || null;
     const changed = JSON.stringify(nt) !== JSON.stringify(tick);
-    tick = nt; emit(changed);
+    setTick(nt); emit(changed);
   };
   poll();
   const ch = c.channel('ceylix-live')
-    .on('postgres_changes', {event: '*', schema: 'public', table: 'live_tick'}, p => { h.alive(); tick = p.new.payload; emit(true); })
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'live_tick'}, p => { h.alive(); if (setTick(p.new.payload)) emit(true); })
     .on('postgres_changes', {event: '*', schema: 'public', table: 'live'}, p => { h.alive(); full = p.new.payload; emit(true); })
     .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'bot_activity'}, p => h.activity([p.new.payload]))
     .subscribe(st => { if (st === 'SUBSCRIBED') h.alive(); });
   const ivPoll = setInterval(poll, 15000);
   const ivHb = setInterval(() => { const m = merged(); if (m) h.heartbeat(buildLive(m)); }, 3000);
-  return {close() { clearInterval(ivPoll); clearInterval(ivHb); c.removeChannel(ch); }, staleAfterMs: 35000};
+  return {close() { rl.close(); clearInterval(ivPoll); clearInterval(ivHb); c.removeChannel(ch); }, staleAfterMs: 35000};
+}
+
+// Cloudflare live relay (Worker + Durable Object WebSocket). Primary real-time source (~1 s); Supabase stays as fallback.
+// Auth: the signed-in Supabase access token goes in the WebSocket subprotocol and is verified by the Worker.
+export const RELAY = {state: 'off', last: 0, frames: 0};
+function relay(c, onFrame) {
+  if (!CFG.relay || typeof WebSocket === 'undefined') return {close() {}};
+  let ws = null, closed = false, backoff = 2000, ka = null, tmo = null;
+  const open = async () => {
+    if (closed) return;
+    const {data} = await c.auth.getSession();
+    const tok = data.session?.access_token;
+    if (!tok) { tmo = setTimeout(open, 5000); return; }
+    RELAY.state = 'connecting';
+    try { ws = new WebSocket(CFG.relay, ['ceylix.v1', tok]); } catch (e) { tmo = setTimeout(open, backoff); return; }
+    ws.onopen = () => { RELAY.state = 'open'; backoff = 2000; ka = setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 25000); };
+    ws.onmessage = e => {
+      if (e.data === 'pong') return;
+      let f; try { f = JSON.parse(e.data); } catch (x) { return; }
+      if (f.t !== 'live') return;
+      RELAY.last = Date.now(); RELAY.frames++;
+      delete f.t; delete f.sent_utc; onFrame(f);
+    };
+    ws.onclose = () => { RELAY.state = 'closed'; clearInterval(ka); if (!closed) { tmo = setTimeout(open, backoff); backoff = Math.min(30000, backoff * 2); } };
+    ws.onerror = () => {};
+  };
+  open();
+  // phones suspend sockets in the background: reconnect immediately when the app comes back to the foreground
+  const vis = () => { if (document.visibilityState === 'visible' && (!ws || ws.readyState > 1)) { clearTimeout(tmo); backoff = 2000; open(); } };
+  document.addEventListener('visibilitychange', vis);
+  return {close() { closed = true; clearTimeout(tmo); clearInterval(ka); document.removeEventListener('visibilitychange', vis); try { ws && ws.close(); } catch (e) {} }};
 }
 
 // ------------------------------------------------------------------ REST-like reads
@@ -194,7 +228,7 @@ export async function api(path) {
       const d = LIVE?.data, lst = ls;
       const set = (name, status, as_of, detail) => { const c = checks.find(x => x.name === name); const v = {name, status, as_of, age_s: ageOf(as_of), detail};
         if (c) Object.assign(c, v); else checks.unshift(v); };
-      set('Service live.json', lst, LIVE?.as_of, 'mirrored via Supabase (live_tick every ~2 s)');
+      set('Service live.json', lst, LIVE?.as_of, RELAY.state === 'open' ? `Cloudflare relay (real time, ${RELAY.frames} frames)` : 'mirrored via Supabase (live_tick every ~2 s)');
       if (d) {
         set('MT5 tick feed', LIVE.fields.tick.status, LIVE.fields.tick.as_of, {tick_age_s: LIVE.fields.tick.age_s, spread: d.tick?.spread});
         set('MT5 terminal', d.terminal?.connected ? lst : 'unavailable', LIVE.as_of, d.terminal || 'no terminal info');
