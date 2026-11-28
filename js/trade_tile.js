@@ -31,6 +31,15 @@ function wallTxt(ws, side) {
   const w = (ws || [])[0];
   return w ? `<b class="num">${num(w.px, 0)}</b> ${num(w.btc, 0)} BTC <span class="muted">(${esc(w.state || '')}, ${num(w.dist, 0)}$)</span>` : '<span class="muted">none</span>';
 }
+function edgeHtml(e) {
+  if (!e || !e.ok) return '<div class="muted tt-es">Edge model unavailable</div>';
+  const v = Number(e.edge || 0), w = Math.min(50, Math.abs(v) / 2), age = e.t ? Math.max(0, Math.round(Date.now() / 1000 - e.t)) : null;
+  const bar = `<div class="tt-eb"><div class="tt-ebm"></div><div class="tt-ebf ${v >= 0 ? 'pos' : 'neg'}" style="${v >= 0 ? 'left:50%' : 'right:50%'};width:${w}%"></div></div>`;
+  const top = (e.top || []).slice(0, 3).map(t => `<li><b>${esc(t[0])}</b> <span class="num ${t[1] >= 0 ? 'pos' : 'neg'}">${t[1] >= 0 ? '+' : ''}${Number(t[1]).toFixed(0)}</span> <span class="muted">${esc(String(t[2] || '').slice(0, 90))}</span></li>`).join('');
+  return `<div class="tt-eg"><span>Edge <b class="num ${v >= 12 ? 'pos' : v <= -12 ? 'neg' : ''}">${v >= 0 ? '+' : ''}${v.toFixed(0)}</b></span>
+    <span>Conf <b class="num">${e.conf ?? '—'}</b></span><span>Regime <b>${esc(e.regime || '—')}</b></span>
+    <span class="muted">${age != null ? age + ' s' : ''}</span></div>${bar}<ul class="tt-dec tt-ef">${top}</ul>`;
+}
 function engHtml(d) {
   const f = d.flow || {}, o = d.observer_last, m = d.mgmt || [];
   const zc = v => v == null ? '' : v >= 1 ? 'pos' : v <= -1 ? 'neg' : '';
@@ -45,7 +54,7 @@ function engHtml(d) {
     : `<div class="muted tt-es">Order flow unavailable${f.age_s != null ? ' (' + f.age_s + ' s old)' : ''}</div>`;
   const obs = o ? `<div class="tt-eg"><span>Observer <span class="side-b ${esc(o.side)}">${esc(o.side)}</span> conf <b>${o.conf ?? '—'}</b> @ ${num(o.price, 0)} · ${esc(o.time_utc ? ago(o.time_utc) : '')}</span></div>` : '<div class="muted tt-es">No Observer signal since monitor start</div>';
   const dec = m.length ? m.slice(0, 4).map(x => `<li><span class="muted num">${esc(x.ts_utc ? fmtT(x.ts_utc) : '')}</span> <b>${esc(String(x.setup || x.dir || '').replace(/^trade_mgmt_/, ''))}</b> · ${esc(x.action || '')}<div class="muted tt-es">${esc(x.why || '')}</div></li>`).join('') : '<li class="muted">No decisions yet</li>';
-  return `<div class="tt-eh">Order flow (live)</div>${flow}${obs}<div class="tt-eh">Latest HM / engine decisions</div><ul class="tt-dec">${dec}</ul>`;
+  return `<div class="tt-eh">Edge model (multi-factor, 1 s)</div>${edgeHtml(d.edge)}<div class="tt-eh">Order flow (live)</div>${flow}${obs}<div class="tt-eh">Latest HM / engine decisions</div><ul class="tt-dec">${dec}</ul>`;
 }
 function renderEng(root, d) {
   let el = root.querySelector('#tt-eng');
@@ -55,7 +64,11 @@ function renderEng(root, d) {
 }
 if (typeof document !== 'undefined' && !document.getElementById('tt-eng-css')) {
   const st = document.createElement('style'); st.id = 'tt-eng-css';
-  st.textContent = `.tt-eng{margin-top:10px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px;font-size:12.5px}
+  st.textContent = `.tt-eb{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin:4px 0 2px}
+.tt-ebm{position:absolute;left:50%;top:-2px;width:1px;height:10px;background:rgba(255,255,255,.35)}
+.tt-ebf{position:absolute;top:0;height:6px;border-radius:3px}.tt-ebf.pos{background:#22c55e}.tt-ebf.neg{background:#ef4444}
+.tt-ef li{font-size:11.5px}
+.tt-eng{margin-top:10px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px;font-size:12.5px}
 .tt-eh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:6px 0 4px}
 .tt-eg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0}.tt-es{font-size:11.5px}
 .tt-dec{list-style:none;margin:0;padding:0}.tt-dec li{margin:3px 0;line-height:1.3}
