@@ -1,0 +1,62 @@
+{
+  "name": "Ceylix Auto Trading",
+  "short_name": "Ceylix",
+  "description": "Live read-only dashboard for the CEYLIX BTCUSD trading desk: P&L, positions, bots, trade replay and audits.",
+  "id": "/ceylix-auto-trading/",
+  "start_url": "/ceylix-auto-trading/#/home",
+  "scope": "/ceylix-auto-trading/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#04060c",
+  "theme_color": "#04060c",
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/ceylix-auto-trading/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ceylix-auto-trading/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ceylix-auto-trading/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live trading",
+      "url": "/ceylix-auto-trading/#/live",
+      "icons": [
+        {
+          "src": "/ceylix-auto-trading/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Trade history",
+      "url": "/ceylix-auto-trading/#/trades",
+      "icons": [
+        {
+          "src": "/ceylix-auto-trading/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}
