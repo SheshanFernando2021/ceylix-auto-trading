@@ -24,6 +24,45 @@ export function feed(lv) {                    // call for every live frame
   B.lastSl = p.sl; B.lastVol = p.volume;
 }
 
+
+// Engine panel (same tile): live order-flow readings, Observer last signal, latest HM/engine decisions. Fed by every relay frame.
+const Z = v => v == null ? '—' : (v >= 0 ? '+' : '') + Number(v).toFixed(2);
+function wallTxt(ws, side) {
+  const w = (ws || [])[0];
+  return w ? `<b class="num">${num(w.px, 0)}</b> ${num(w.btc, 0)} BTC <span class="muted">(${esc(w.state || '')}, ${num(w.dist, 0)}$)</span>` : '<span class="muted">none</span>';
+}
+function engHtml(d) {
+  const f = d.flow || {}, o = d.observer_last, m = d.mgmt || [];
+  const zc = v => v == null ? '' : v >= 1 ? 'pos' : v <= -1 ? 'neg' : '';
+  const flow = f.ok ? `<div class="tt-eg"><span>Δz60 <b class="num ${zc(f.delta_z60)}">${Z(f.delta_z60)}</b></span>
+      <span>Imb ±25 <b class="num ${zc((f.imb || {})['25'] * 4)}">${Z((f.imb || {})['25'])}</b></span>
+      <span>Δ60s <b class="num">${Z((f.delta_btc || {})['60'])}</b> BTC</span>
+      <span>Bias <b>${esc(f.bias || '—')}</b> ${f.score != null ? '(' + Z(f.score) + ')' : ''}</span>
+      ${f.absorption ? `<span>Absorb <b>${esc(f.absorption)}</b></span>` : ''}</div>
+    <div class="tt-eg"><span>Bid wall ${wallTxt(f.bid_walls)}</span><span>Ask wall ${wallTxt(f.ask_walls)}</span>
+      ${(f.pulled || []).length ? `<span>Pulled ${f.pulled.map(p => `${esc(p.side)} ${num(p.px, 0)} (${p.ago_s}s)`).join(', ')}</span>` : ''}</div>
+    <div class="muted tt-es">flow ${esc(f.venue || '')} · ${f.age_s ?? '—'} s old</div>`
+    : `<div class="muted tt-es">Order flow unavailable${f.age_s != null ? ' (' + f.age_s + ' s old)' : ''}</div>`;
+  const obs = o ? `<div class="tt-eg"><span>Observer <span class="side-b ${esc(o.side)}">${esc(o.side)}</span> conf <b>${o.conf ?? '—'}</b> @ ${num(o.price, 0)} · ${esc(o.time_utc ? ago(o.time_utc) : '')}</span></div>` : '<div class="muted tt-es">No Observer signal since monitor start</div>';
+  const dec = m.length ? m.slice(0, 4).map(x => `<li><span class="muted num">${esc(x.ts_utc ? fmtT(x.ts_utc) : '')}</span> <b>${esc(String(x.setup || x.dir || '').replace(/^trade_mgmt_/, ''))}</b> · ${esc(x.action || '')}<div class="muted tt-es">${esc(x.why || '')}</div></li>`).join('') : '<li class="muted">No decisions yet</li>';
+  return `<div class="tt-eh">Order flow (live)</div>${flow}${obs}<div class="tt-eh">Latest HM / engine decisions</div><ul class="tt-dec">${dec}</ul>`;
+}
+function renderEng(root, d) {
+  let el = root.querySelector('#tt-eng');
+  if (!el) { const b = root.querySelector('#tt-body'); if (!b) return; el = document.createElement('div'); el.id = 'tt-eng'; el.className = 'tt-eng'; b.after(el); }
+  if (!d) { el.innerHTML = ''; return; }
+  const h = engHtml(d); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+}
+if (typeof document !== 'undefined' && !document.getElementById('tt-eng-css')) {
+  const st = document.createElement('style'); st.id = 'tt-eng-css';
+  st.textContent = `.tt-eng{margin-top:10px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px;font-size:12.5px}
+.tt-eh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:6px 0 4px}
+.tt-eg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0}.tt-es{font-size:11.5px}
+.tt-dec{list-style:none;margin:0;padding:0}.tt-dec li{margin:3px 0;line-height:1.3}
+.tt-eng .pos{color:#2ee6a6}.tt-eng .neg{color:#ff5f7e}`;
+  document.head.appendChild(st);
+}
+
 export function makeTile(root, api, cur) {
   let mode = null, cv = null, destroyed = false;
   const body = () => $('#tt-body', root);
@@ -79,6 +118,7 @@ export function makeTile(root, api, cur) {
       if (destroyed || !body()) return;
       const d = lv?.data, p = d?.positions?.[0], tk = d?.tick;
       $('#tt-chip', root).innerHTML = '';
+      renderEng(root, d);
       if (!d) { setMode('none'); body().innerHTML = '<div class="muted" style="font-size:13px">No live data yet.</div>'; mode = 'none'; return; }
       if (!p) {
         lastTrade();
