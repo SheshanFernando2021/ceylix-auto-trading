@@ -1,6 +1,6 @@
 // Ceylix Auto Trading service worker: offline app shell ONLY. Financial data (/api/*) is never cached,
 // so nothing stale can ever be shown as live. Offline => the app shows an "offline, no live data" banner.
-const VERSION = 'ceylix-shell-v5';
+const VERSION = 'ceylix-shell-v6';
 const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './js/ui.js', './js/chart.js', './js/network.js', './js/data.js',
   './js/config.js', './js/push.js', './js/trade_tile.js', './vendor/lightweight-charts.standalone.production.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 // The public (Supabase) build appends its vendored supabase-js here.

@@ -3,7 +3,7 @@
 // /positions snapshot (Supabase REST, at most every 15 s while a trade is open). No extra Cloudflare requests, no tokens.
 import {$, esc, ago, dur, num, money, cls, fmtT} from './ui.js';
 
-const MAXPTS = 2400;
+const MAXPTS = 6000;
 const B = {ticket: null, pts: [], marks: [], lastSl: null, lastVol: null, firstSeen: null};   // module-level: survives page changes
 const EN = {info: null, at: 0, fetching: false, lastTrade: null, lastTradeAt: 0};
 
@@ -17,7 +17,7 @@ export function feed(lv) {                    // call for every live frame
   if (p.ticket !== B.ticket) { Object.assign(B, {ticket: p.ticket, pts: [], marks: [], lastSl: p.sl, lastVol: p.volume, firstSeen: now}); EN.info = null; EN.at = 0; }
   const px = p.side === 'BUY' ? tk.bid : tk.ask;
   const last = B.pts[B.pts.length - 1];
-  if (!last || now - last[0] >= 400) B.pts.push([now, px]);
+  if (!last || now - last[0] >= 100) B.pts.push([now, px]);   // relay sends up to 8 frames/s (MT5 tick speed)
   if (B.pts.length > MAXPTS) B.pts.splice(0, B.pts.length - MAXPTS);
   if (B.lastSl != null && p.sl !== B.lastSl) B.marks.push({t: now, k: 'sl', v: p.sl});
   if (B.lastVol != null && p.volume < B.lastVol - 1e-9) B.marks.push({t: now, k: 'partial', v: px});
