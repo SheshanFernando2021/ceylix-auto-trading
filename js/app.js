@@ -3,6 +3,8 @@ import {$, $$, esc, fmtDT, fmtT, fmtD, ago, dur, num, money, pct, cls, chip, emp
 import {makeChart, stepPoints} from './chart.js';
 import {makeNetwork, BOT_ORDER} from './network.js';
 import * as D from './data.js';
+import * as TT from './trade_tile.js';
+import * as PUSH from './push.js';
 
 const S = {live: null, lastMsg: 0, session: null, es: null, page: null, net: null, cur: 'EUR', activity: []};
 const main = () => $('#main');
@@ -21,7 +23,7 @@ function startStream() {
   if (S.es) S.es.close();
   S.es = D.stream({
     alive: () => { S.lastMsg = Date.now(); },
-    live: (l, changed) => { S.live = l; D.setLive(l); onLive(changed); },
+    live: (l, changed) => { S.live = l; D.setLive(l); TT.feed(l); onLive(changed); },
     heartbeat: h => { if (S.live && h.data === undefined) Object.assign(S.live, h); else S.live = h; D.setLive(S.live); onLive(false); },
     activity: items => onActivity(items),
     error: () => renderBanner(),
@@ -96,12 +98,21 @@ function shell() {
   const tabs = (cls_) => NAV.map(([k, l]) => `<a class="tab" data-k="${k}" href="#/${k}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span>${l}</span></a>`).join('');
   document.body.innerHTML = `<div class="aurora"><i></i><i></i><i></i><i></i></div><div class="grain"></div>
   <header class="topbar"><div class="brand"><img src="icons/icon-192.png" alt=""><div>Ceylix Auto Trading<small>BTCUSD · HM execution</small></div></div>
-    <div class="sp"></div><a id="conn" href="#/health"></a></header>
+    <div class="sp"></div><button class="btn" id="bell" hidden></button><a id="conn" href="#/health"></a></header>
   <div class="app"><nav class="side">${tabs()}</nav><main id="main"><div id="banner"></div><div id="page"></div></main></div>
   <nav class="tabbar">${tabs()}</nav>`;
   // phone tab bar: 5 tabs (health via status pill)
   $$('.tabbar .tab[data-k="health"]').forEach(x => x.remove());
   parallax();
+  bellInit();
+}
+async function bellInit() {
+  const b = $('#bell'); if (!b || !PUSH.supported()) return;
+  const paint = async () => { const st = await PUSH.state().catch(() => ({s: 'off'})); b.hidden = false; b.dataset.s = st.s;
+    b.textContent = st.s === 'on' ? '🔔 Alerts on' : st.s === 'denied' ? '🔕 Alerts blocked' : '🔔 Enable trade notifications'; b.classList.toggle('pri', st.s === 'off'); b.title = st.s === 'denied' ? 'Allow notifications for this app in Chrome site settings' : ''; };
+  b.onclick = async () => { if (b.dataset.s === 'denied') { alert('Notifications are blocked. In Chrome: Site settings > Notifications > allow, then reopen the app.'); return; }
+    b.disabled = true; try { if (b.dataset.s === 'on') await PUSH.disable(); else await PUSH.enable(); } catch (e) { alert('Could not enable notifications: ' + e.message); } b.disabled = false; paint(); };
+  await paint(); PUSH.refresh();
 }
 function setNav(k) { $$('.tab').forEach(t => t.classList.toggle('on', t.dataset.k === k)); }
 
@@ -156,6 +167,7 @@ async function Home(pg) {
       </div>
       <div id="h-blocks" style="margin-top:10px"></div>
     </div>
+    <div class="card enter span4" id="tt"><h3>Live trade <span id="tt-chip"></span></h3><div id="tt-body"></div></div>
     <div class="card tilt enter kpi"><div class="lab">Today P&amp;L</div><div class="val num" id="k-day">—</div><div class="foot" id="k-day-f"></div></div>
     <div class="card tilt enter kpi ringcard" style="display:flex;gap:14px;align-items:center"><div class="ring" id="k-ring"><span id="k-ring-t">—</span></div>
       <div><div class="lab">Daily loss allowance used</div><div class="foot" id="k-ring-f" style="margin-top:6px"></div></div></div>
@@ -167,6 +179,8 @@ async function Home(pg) {
       <div class="net"><canvas id="netc"></canvas></div><div id="net-note" class="why" style="text-align:center;margin-top:-4px"></div></div>
     <div class="card tilt enter span2"><h3>Latest bot messages</h3><div class="list feed" id="feed"></div></div>
   </div>`;
+  const tile = TT.makeTile($('#tt'), api, () => S.cur);
+  tile.update(S.live);
   const net = makeNetwork($('#netc'));
   net.setLinkCounts(bots.links);
   let acts = (act.items || []).slice();
@@ -207,6 +221,7 @@ async function Home(pg) {
   applySum(sum);
   let lastBid = null;
   const onLive = (lv) => {
+    tile.update(lv);
     const d = lv.data, ok = connState().ok && lv.service?.connected, st = statusOf();
     const stt = liveState(d, ok), [txt, k] = STATE_TXT[stt];
     $('#h-state').innerHTML = `<span class="state-pill ${k}">${esc(txt)}</span>${d && d.trading_enabled === false ? ' <span class="tag">trading disabled in config</span>' : ''}`;
@@ -233,7 +248,7 @@ async function Home(pg) {
   return {
     onLive,
     onActivity(items) { acts = [...items, ...acts].slice(0, 50); renderFeed(); items.slice().reverse().forEach((a, i) => net.pulse(a.bot, a.counterpart, i * 350)); },
-    destroy() { clearInterval(iv); net.stop(); }
+    destroy() { clearInterval(iv); net.stop(); tile.destroy(); }
   };
 }
 

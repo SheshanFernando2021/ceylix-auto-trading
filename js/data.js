@@ -7,7 +7,7 @@ import CFG from './config.js';
 export const MODE = CFG.mode || 'local';
 const TH = {live: 5, delayed: 120, tick: 10};
 let sb = null;
-const sbClient = () => sb || (sb = window.supabase.createClient(CFG.url, CFG.key, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ceylix-auth'}}));
+export const sbClient = () => sb || (sb = window.supabase.createClient(CFG.url, CFG.key, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ceylix-auth'}}));
 
 export class AuthError extends Error {}
 

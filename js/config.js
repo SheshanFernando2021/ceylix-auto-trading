@@ -6,5 +6,6 @@ export default {
  "key": "sb_publishable_xCEr6-y5chP0347OcRO-Xw_zpt_4IhF",
  "email": "sheshan@ceylix.local",
  "relay": "wss://ceylix-relay.ceylix.workers.dev/ws",
+ "vapid": "BHr9ve1kK3dPH6wuLJ4ne5FiRU_I0f6NdgKlgc3AombNmLdWHLJ15y4_6BBdNkl-SndB0s83vI0H9Dc5smMXDEY",
  "version": "public"
 };

@@ -161,3 +161,15 @@ input.inp:focus{border-color:rgba(139,123,255,.7);box-shadow:0 0 0 4px rgba(139,
   .kpi.ringcard .ring{width:64px;height:64px} .kpi.ringcard .ring::after{inset:6px}
   .card{padding:14px}
 }
+
+/* Live trade tile + bell */
+.grid.c4>.span4{grid-column:1/-1}
+.tt-grid{display:grid;grid-template-columns:minmax(210px,300px) 1fr;gap:16px;align-items:center}
+.tt-pnl{font-size:34px;font-weight:800;line-height:1.1;margin-top:8px}.tt-r{font-size:12.5px;margin-bottom:8px}
+.tt-kv{grid-template-columns:auto 1fr;font-size:13px}.tt-c canvas{display:block;width:100%;border-radius:12px;background:rgba(255,255,255,.03)}
+.tt-flat{padding:2px 0}
+@media(max-width:640px){.tt-grid{grid-template-columns:1fr;gap:10px}.tt-pnl{font-size:30px}}
+#bell{padding:6px 10px;font-size:12px;margin-right:6px}
+
+@media(max-width:640px){.topbar .brand div{display:none}}
+@media(max-width:640px){.tt-kv{grid-template-columns:auto 1fr auto 1fr;column-gap:12px}}
